@@ -74,3 +74,29 @@ func TestSystemVDOMResources(t *testing.T) {
 		t.Fatalf("metric compare: err %v", err)
 	}
 }
+
+func TestSystemResourceUsageEmpty(t *testing.T) {
+	c := newFakeClient()
+	c.prepare("api/v2/monitor/system/resource/usage", "testdata/usage-empty.jsonnet")
+	r := prometheus.NewPedanticRegistry()
+	if !testProbe(probeSystemResourceUsage, c, r) {
+		t.Fatal("probeSystemResourceUsage() returned non-success for empty results")
+	}
+
+	if n, err := testutil.GatherAndCount(r); err != nil || n != 0 {
+		t.Errorf("expected no metrics, got %d (err: %v)", n, err)
+	}
+}
+
+func TestSystemVDOMResourcesEmpty(t *testing.T) {
+	c := newFakeClient()
+	c.prepare("api/v2/monitor/system/resource/usage", "testdata/usage-vdom-empty.jsonnet")
+	r := prometheus.NewPedanticRegistry()
+	if !testProbe(probeSystemResourceUsagePerVdom, c, r) {
+		t.Fatal("probeSystemResourceUsagePerVdom() returned non-success for empty results")
+	}
+
+	if n, err := testutil.GatherAndCount(r); err != nil || n != 0 {
+		t.Errorf("expected no metrics, got %d (err: %v)", n, err)
+	}
+}
