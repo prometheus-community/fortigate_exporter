@@ -234,6 +234,33 @@ func probeManagedSwitch(c fortigatehttpclient.FortiHTTP, meta *TargetMetadata) (
 		Results []Results `json:"results"`
 	}
 
+	appendPortStats := func(m []prometheus.Metric, vdom, switchName, portName string, port PortStat) []prometheus.Metric {
+		m = append(m, prometheus.MustNewConstMetric(portRxBytes, prometheus.CounterValue, port.BytesRx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portTxBytes, prometheus.CounterValue, port.BytesTx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portRxPackets, prometheus.CounterValue, port.PacketsRx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portTxPackets, prometheus.CounterValue, port.PacketsTx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portRxUcast, prometheus.CounterValue, port.UcastRx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portTxUcast, prometheus.CounterValue, port.UcastTx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portRxMcast, prometheus.CounterValue, port.McastRx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portTxMcast, prometheus.CounterValue, port.McastTx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portRxBcast, prometheus.CounterValue, port.BcastRx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portTxBcast, prometheus.CounterValue, port.BcastTx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portRxErrors, prometheus.CounterValue, port.ErrorsRx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portTxErrors, prometheus.CounterValue, port.ErrorsTx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portRxDrops, prometheus.CounterValue, port.DroppedRx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portTxDrops, prometheus.CounterValue, port.DroppedTx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portRxOversize, prometheus.CounterValue, port.OversizeRx, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portTxOversize, prometheus.CounterValue, port.OversizeTx, vdom, switchName, portName))
+
+		m = append(m, prometheus.MustNewConstMetric(portUndersize, prometheus.CounterValue, port.Undersize, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portFragments, prometheus.CounterValue, port.Fragments, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portJabbers, prometheus.CounterValue, port.Jabbers, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portCollisions, prometheus.CounterValue, port.Collisions, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portCrcAlignments, prometheus.CounterValue, port.CrcAlignments, vdom, switchName, portName))
+		m = append(m, prometheus.MustNewConstMetric(portL3Packets, prometheus.CounterValue, port.L3Packets, vdom, switchName, portName))
+		return m
+	}
+
 	// Consider implementing pagination to remove this limit of 1000 entries
 	var response managedResponse
 	if err := c.Get("api/v2/monitor/switch-controller/managed-switch/status", "vdom=*&start=0&poe=true&port_stats=true&transceiver=true&count=1000", &response); err != nil {
@@ -245,6 +272,7 @@ func probeManagedSwitch(c fortigatehttpclient.FortiHTTP, meta *TargetMetadata) (
 	usesSwitchID := meta.VersionMajor > 7 || (meta.VersionMajor == 7 && meta.VersionMinor >= 4)
 
 	var m []prometheus.Metric
+	hasPortStats := false
 	for _, rs := range response {
 		for _, result := range rs.Results {
 			switchName := result.Name
@@ -265,29 +293,35 @@ func probeManagedSwitch(c fortigatehttpclient.FortiHTTP, meta *TargetMetadata) (
 
 			}
 			for portName, port := range result.PortStats {
-				m = append(m, prometheus.MustNewConstMetric(portRxBytes, prometheus.CounterValue, port.BytesRx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portTxBytes, prometheus.CounterValue, port.BytesTx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portRxPackets, prometheus.CounterValue, port.PacketsRx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portTxPackets, prometheus.CounterValue, port.PacketsTx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portRxUcast, prometheus.CounterValue, port.UcastRx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portTxUcast, prometheus.CounterValue, port.UcastTx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portRxMcast, prometheus.CounterValue, port.McastRx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portTxMcast, prometheus.CounterValue, port.McastTx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portRxBcast, prometheus.CounterValue, port.BcastRx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portTxBcast, prometheus.CounterValue, port.BcastTx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portRxErrors, prometheus.CounterValue, port.ErrorsRx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portTxErrors, prometheus.CounterValue, port.ErrorsTx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portRxDrops, prometheus.CounterValue, port.DroppedRx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portTxDrops, prometheus.CounterValue, port.DroppedTx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portRxOversize, prometheus.CounterValue, port.OversizeRx, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portTxOversize, prometheus.CounterValue, port.OversizeTx, result.VDOM, switchName, portName))
+				m = appendPortStats(m, result.VDOM, switchName, portName, port)
+			}
+			if len(result.PortStats) > 0 {
+				hasPortStats = true
+			}
+		}
+	}
 
-				m = append(m, prometheus.MustNewConstMetric(portUndersize, prometheus.CounterValue, port.Undersize, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portFragments, prometheus.CounterValue, port.Fragments, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portJabbers, prometheus.CounterValue, port.Jabbers, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portCollisions, prometheus.CounterValue, port.Collisions, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portCrcAlignments, prometheus.CounterValue, port.CrcAlignments, result.VDOM, switchName, portName))
-				m = append(m, prometheus.MustNewConstMetric(portL3Packets, prometheus.CounterValue, port.L3Packets, result.VDOM, switchName, portName))
+	// FortiOS 7.6 no longer returns port_stats on the status endpoint; the counters are
+	// served by the dedicated port-stats endpoint instead. Only read it when the status
+	// answer carried none, so older releases are not queried twice.
+	if usesSwitchID && !hasPortStats {
+		type portStatsResponse []struct {
+			VDOM    string `json:"vdom"`
+			Results []struct {
+				SwitchID string              `json:"switch-id"`
+				Ports    map[string]PortStat `json:"ports"`
+			} `json:"results"`
+		}
+		var stats portStatsResponse
+		if err := c.Get("api/v2/monitor/switch-controller/managed-switch/port-stats", "vdom=*", &stats); err != nil {
+			log.Printf("Error: %v", err)
+		} else {
+			for _, vs := range stats {
+				for _, sw := range vs.Results {
+					for portName, port := range sw.Ports {
+						m = appendPortStats(m, vs.VDOM, sw.SwitchID, portName, port)
+					}
+				}
 			}
 		}
 	}
