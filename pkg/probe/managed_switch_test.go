@@ -978,3 +978,44 @@ func TestProbeManagedSwitchFortiOS74(t *testing.T) {
 		t.Fatalf("metric compare: err %v", err)
 	}
 }
+
+func TestProbeManagedSwitchFortiOS76PortStats(t *testing.T) {
+	c := newFakeClient()
+	c.prepare("api/v2/monitor/switch-controller/managed-switch/status", "testdata/managed-switch-76.jsonnet")
+	c.prepare("api/v2/monitor/switch-controller/managed-switch/port-stats", "testdata/managed-switch-port-stats-76.jsonnet")
+	meta := &TargetMetadata{
+		VersionMajor: 7,
+		VersionMinor: 6,
+	}
+	r := prometheus.NewPedanticRegistry()
+	if !testProbeWithMetadata(probeManagedSwitch, c, meta, r) {
+		t.Errorf("probeManagedSwitch() returned non-success")
+	}
+
+	em := `
+		# HELP fortigate_managed_switch_crc_alignments_total Total number of crc alignments
+		# TYPE fortigate_managed_switch_crc_alignments_total counter
+		fortigate_managed_switch_crc_alignments_total{port="port49",switch_name="FOO-SW-76",vdom="root"} 1
+		# HELP fortigate_managed_switch_port_status Port status up=1 down=0
+		# TYPE fortigate_managed_switch_port_status gauge
+		fortigate_managed_switch_port_status{port="port49",switch_name="FOO-SW-76",vdom="root"} 1
+		# HELP fortigate_managed_switch_rx_bytes_total Total number of received bytes
+		# TYPE fortigate_managed_switch_rx_bytes_total counter
+		fortigate_managed_switch_rx_bytes_total{port="port49",switch_name="FOO-SW-76",vdom="root"} 1.2818405590043e+13
+		# HELP fortigate_managed_switch_rx_errors_total Total number of received errors
+		# TYPE fortigate_managed_switch_rx_errors_total counter
+		fortigate_managed_switch_rx_errors_total{port="port49",switch_name="FOO-SW-76",vdom="root"} 2
+		# HELP fortigate_managed_switch_tx_bytes_total Total number of transmitted bytes
+		# TYPE fortigate_managed_switch_tx_bytes_total counter
+		fortigate_managed_switch_tx_bytes_total{port="port49",switch_name="FOO-SW-76",vdom="root"} 1.3152049968283e+13
+		`
+
+	if err := testutil.GatherAndCompare(r, strings.NewReader(em),
+		"fortigate_managed_switch_crc_alignments_total",
+		"fortigate_managed_switch_port_status",
+		"fortigate_managed_switch_rx_bytes_total",
+		"fortigate_managed_switch_rx_errors_total",
+		"fortigate_managed_switch_tx_bytes_total"); err != nil {
+		t.Fatalf("metric compare: err %v", err)
+	}
+}

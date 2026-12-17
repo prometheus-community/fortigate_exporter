@@ -1,0 +1,42 @@
+# api/v2/monitor/switch-controller/managed-switch/status?vdom=*
+# FortiOS 7.6: no port_stats in this answer, the counters come from the port-stats endpoint.
+[
+  {
+    "http_method":"GET",
+    "results":[
+      {
+        "switch-id":"FOO-SW-76",
+        "serial":"S148FNTF25000000",
+        "fgt_peer_intf_name":"fortilink",
+        "state":"Authorized",
+        "status":"Connected",
+        "os_version":"S148FN-v7.6.7-build1163 (GA)",
+        "connecting_from":"10.249.5.133",
+        "type":"physical",
+        "vdom":"root",
+        "max_poe_budget":0,
+        "ports":[
+          {
+            "interface":"port49",
+            "status":"up",
+            "duplex":"full",
+            "speed":100000,
+            "port_power":0,
+            "power_status":0,
+            "vlan":"",
+            "poe_capable":false,
+            "poe_status":""
+          }
+        ]
+      }
+    ],
+    "vdom":"root",
+    "path":"switch-controller",
+    "name":"managed-switch",
+    "action":"status",
+    "status":"success",
+    "serial":"FGT70GTK25000000",
+    "version":"v7.6.8",
+    "build":3744
+  }
+]
