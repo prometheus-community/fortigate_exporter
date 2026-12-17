@@ -72,16 +72,26 @@ func probeSystemResourceUsage(c fortigatehttpclient.FortiHTTP, _ *TargetMetadata
 		return nil, false
 	}
 
-	// CPU[0] is the average over all cores, ignore it
 	m := []prometheus.Metric{}
-	for i, cpu := range sr.Results.CPU[1:] {
+	// CPU[0] is the average over all cores, ignore it
+	cores := sr.Results.CPU
+	if len(cores) > 0 {
+		cores = cores[1:]
+	}
+	for i, cpu := range cores {
 		m = append(m, prometheus.MustNewConstMetric(
 			mResCPU, prometheus.GaugeValue, float64(cpu.Current)/100.0, fmt.Sprintf("%d", i),
 		))
 	}
-	m = append(m, prometheus.MustNewConstMetric(mResMemory, prometheus.GaugeValue, float64(sr.Results.Mem[0].Current)/100.0))
-	m = append(m, prometheus.MustNewConstMetric(mResSession, prometheus.GaugeValue, float64(sr.Results.Session[0].Current), "ipv4"))
-	m = append(m, prometheus.MustNewConstMetric(mResSession, prometheus.GaugeValue, float64(sr.Results.Session6[0].Current), "ipv6"))
+	if len(sr.Results.Mem) > 0 {
+		m = append(m, prometheus.MustNewConstMetric(mResMemory, prometheus.GaugeValue, float64(sr.Results.Mem[0].Current)/100.0))
+	}
+	if len(sr.Results.Session) > 0 {
+		m = append(m, prometheus.MustNewConstMetric(mResSession, prometheus.GaugeValue, float64(sr.Results.Session[0].Current), "ipv4"))
+	}
+	if len(sr.Results.Session6) > 0 {
+		m = append(m, prometheus.MustNewConstMetric(mResSession, prometheus.GaugeValue, float64(sr.Results.Session6[0].Current), "ipv6"))
+	}
 	return m, true
 }
 
@@ -132,10 +142,18 @@ func probeSystemResourceUsagePerVdom(c fortigatehttpclient.FortiHTTP, _ *TargetM
 	}
 	m := []prometheus.Metric{}
 	for _, s := range sr {
-		m = append(m, prometheus.MustNewConstMetric(mResCPU, prometheus.GaugeValue, float64(s.Results.CPU[0].Current)/100.0, s.VDOM))
-		m = append(m, prometheus.MustNewConstMetric(mResMemory, prometheus.GaugeValue, float64(s.Results.Mem[0].Current)/100.0, s.VDOM))
-		m = append(m, prometheus.MustNewConstMetric(mResSession, prometheus.GaugeValue, float64(s.Results.Session[0].Current), s.VDOM, "ipv4"))
-		m = append(m, prometheus.MustNewConstMetric(mResSession, prometheus.GaugeValue, float64(s.Results.Session6[0].Current), s.VDOM, "ipv6"))
+		if len(s.Results.CPU) > 0 {
+			m = append(m, prometheus.MustNewConstMetric(mResCPU, prometheus.GaugeValue, float64(s.Results.CPU[0].Current)/100.0, s.VDOM))
+		}
+		if len(s.Results.Mem) > 0 {
+			m = append(m, prometheus.MustNewConstMetric(mResMemory, prometheus.GaugeValue, float64(s.Results.Mem[0].Current)/100.0, s.VDOM))
+		}
+		if len(s.Results.Session) > 0 {
+			m = append(m, prometheus.MustNewConstMetric(mResSession, prometheus.GaugeValue, float64(s.Results.Session[0].Current), s.VDOM, "ipv4"))
+		}
+		if len(s.Results.Session6) > 0 {
+			m = append(m, prometheus.MustNewConstMetric(mResSession, prometheus.GaugeValue, float64(s.Results.Session6[0].Current), s.VDOM, "ipv6"))
+		}
 	}
 	return m, true
 }
